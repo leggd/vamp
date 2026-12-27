@@ -1,11 +1,11 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, session
+from flask import Flask, render_template, request, redirect, session
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash
 from db import execute_query
 
-app = Flask(__name__)
 load_dotenv()
+app = Flask(__name__)
 
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY")
 
@@ -55,6 +55,74 @@ def login():
 def logout():
     session.clear()
     return redirect("/")
+
+
+# Display all registered assets.
+@app.route("/assets")
+def assets():
+
+    # Require an authenticated session.
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Retrieve assets from MariaDB.
+    sql = """
+        SELECT *
+        FROM assets
+        ORDER BY assetID DESC
+    """
+
+    assets = execute_query(sql, fetch="all")
+
+    # Display the asset listing.
+    return render_template("assets.html", assets=assets)
+
+
+# Add a new asset.
+@app.route("/assets/add", methods=["GET", "POST"])
+def add_asset():
+
+    # Require an authenticated session.
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Process the submitted form.
+    if request.method == "POST":
+
+        assetName = request.form["assetName"]
+        assetType = request.form["assetType"]
+        ipAddress = request.form["ipAddress"]
+        description = request.form["description"]
+        criticality = request.form["criticality"]
+        networkExposure = request.form["networkExposure"]
+
+        # Insert the new asset into MariaDB.
+        sql = """
+            INSERT INTO assets (
+                assetName,
+                assetType,
+                ipAddress,
+                description,
+                criticality,
+                networkExposure
+            )
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """
+
+        params = (
+            assetName,
+            assetType,
+            ipAddress,
+            description,
+            criticality,
+            networkExposure
+        )
+
+        execute_query(sql, params)
+
+        return redirect("/assets")
+
+    return render_template("addasset.html")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

@@ -1,0 +1,45 @@
+
+{% extends "base.html" %}
+
+{% block title %}Assets | VAMP{% endblock %}
+
+{% block content %}
+
+<h1>Assets</h1>
+
+<a href="/assets/add" class="btn btn-primary mb-3">Add Asset</a>
+
+<table class="table table-bordered table-striped">
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Type</th>
+<th>IP Address</th>
+<th>Criticality</th>
+<th>Exposure</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+
+{% for asset in assets %}
+<tr>
+<td>{{ asset.assetID }}</td>
+<td>{{ asset.assetName }}</td>
+<td>{{ asset.assetType }}</td>
+<td>{{ asset.ipAddress }}</td>
+<td>{{ asset.criticality }}</td>
+<td>{{ asset.networkExposure }}</td>
+<td>{{ asset.assetStatus }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="7">No assets found.</td>
+</tr>
+{% endfor %}
+
+</tbody>
+</table>
+
+{% endblock %}
