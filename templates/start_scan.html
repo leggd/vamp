@@ -1,0 +1,34 @@
+
+{% extends "base.html" %}
+
+{% block title %}Start Scan | VAMP{% endblock %}
+
+{% block content %}
+
+<h1>Start Scan</h1>
+
+<form method="POST">
+
+<div class="mb-3">
+<label class="form-label">Select Asset</label>
+<select name="assetID" class="form-select" required>
+<option value="">Select an asset</option>
+{% for asset in assets %}
+<option value="{{ asset.assetID }}">{{ asset.assetName }} ({{ asset.ipAddress }})</option>
+{% endfor %}
+</select>
+</div>
+
+<div class="mb-3">
+<label class="form-label">Scan Type</label>
+<select name="scanType" class="form-select" required>
+<option value="GVM">Greenbone Vulnerability Manager</option>
+</select>
+</div>
+
+<button type="submit" class="btn btn-primary">Start Scan</button>
+<a href="/scans" class="btn btn-secondary">Cancel</a>
+
+</form>
+
+{% endblock %}

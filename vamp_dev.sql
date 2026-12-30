@@ -3,19 +3,13 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 27, 2026 at 08:46 PM
+-- Generation Time: Dec 30, 2026 at 12:27 PM
 -- Server version: 11.8.6-MariaDB-5ubuntu0.1 from Ubuntu
 -- PHP Version: 8.5.4
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
-
-
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
 
 --
 -- Database: `vamp_dev`
@@ -56,6 +50,46 @@ CREATE TABLE `roles` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `scanfindings`
+--
+
+CREATE TABLE `scanfindings` (
+  `scanFindingID` int(11) NOT NULL,
+  `scanID` int(11) NOT NULL,
+  `assetVulnerabilityID` int(11) DEFAULT NULL,
+  `port` int(11) DEFAULT NULL,
+  `protocol` varchar(10) DEFAULT NULL,
+  `scannerSeverity` decimal(4,1) DEFAULT NULL,
+  `nvtName` varchar(255) DEFAULT NULL,
+  `cves` text DEFAULT NULL,
+  `solution` text DEFAULT NULL,
+  `detectedAt` datetime NOT NULL DEFAULT current_timestamp(),
+  `evidence` text DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `scans`
+--
+
+CREATE TABLE `scans` (
+  `scanID` int(11) NOT NULL,
+  `assetID` int(11) NOT NULL,
+  `initiatedBy` int(11) NOT NULL,
+  `scanType` enum('GVM','NMAP') NOT NULL,
+  `scanStatus` enum('PENDING','RUNNING','COMPLETED','FAILED','CANCELLED') NOT NULL DEFAULT 'PENDING',
+  `gvmTaskID` varchar(36) DEFAULT NULL,
+  `gvmReportID` varchar(36) DEFAULT NULL,
+  `startedAt` datetime DEFAULT NULL,
+  `completedAt` datetime DEFAULT NULL,
+  `findingsCount` int(11) NOT NULL DEFAULT 0,
+  `findingsStored` tinyint(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `users`
 --
 
@@ -90,6 +124,21 @@ ALTER TABLE `roles`
   ADD UNIQUE KEY `roleName` (`roleName`);
 
 --
+-- Indexes for table `scanfindings`
+--
+ALTER TABLE `scanfindings`
+  ADD PRIMARY KEY (`scanFindingID`),
+  ADD KEY `fk_scanfindings_scans` (`scanID`);
+
+--
+-- Indexes for table `scans`
+--
+ALTER TABLE `scans`
+  ADD PRIMARY KEY (`scanID`),
+  ADD KEY `fk_scans_assets` (`assetID`),
+  ADD KEY `fk_scans_users` (`initiatedBy`);
+
+--
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
@@ -115,6 +164,18 @@ ALTER TABLE `roles`
   MODIFY `roleID` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `scanfindings`
+--
+ALTER TABLE `scanfindings`
+  MODIFY `scanFindingID` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `scans`
+--
+ALTER TABLE `scans`
+  MODIFY `scanID` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
@@ -125,12 +186,21 @@ ALTER TABLE `users`
 --
 
 --
+-- Constraints for table `scanfindings`
+--
+ALTER TABLE `scanfindings`
+  ADD CONSTRAINT `fk_scanfindings_scans` FOREIGN KEY (`scanID`) REFERENCES `scans` (`scanID`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `scans`
+--
+ALTER TABLE `scans`
+  ADD CONSTRAINT `fk_scans_assets` FOREIGN KEY (`assetID`) REFERENCES `assets` (`assetID`),
+  ADD CONSTRAINT `fk_scans_users` FOREIGN KEY (`initiatedBy`) REFERENCES `users` (`userID`);
+
+--
 -- Constraints for table `users`
 --
 ALTER TABLE `users`
   ADD CONSTRAINT `fk_users_roles` FOREIGN KEY (`roleID`) REFERENCES `roles` (`roleID`) ON UPDATE CASCADE;
 COMMIT;
-
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;

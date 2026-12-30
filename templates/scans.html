@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Scans | VAMP{% endblock %}
+
+{% block content %}
+
+<h1>Scans</h1>
+
+<a href="/scans/new" class="btn btn-primary mb-3">Start New Scan</a>
+<a href="/scans" class="btn btn-secondary mb-3">Refresh Status</a>
+
+<table class="table table-bordered table-striped">
+<thead>
+<tr>
+<th>ID</th>
+<th>Asset</th>
+<th>Scan Type</th>
+<th>Status</th>
+<th>Progress</th>
+<th>Started</th>
+<th>Completed</th>
+<th>Findings</th>
+</tr>
+</thead>
+<tbody>
+
+{% for scan in scans %}
+<tr>
+<td>{{ scan.scanID }}</td>
+<td>{{ scan.assetName }}</td>
+<td>{{ scan.scanType }}</td>
+<td>{{ scan.scanStatus }}</td>
+<td>
+{% if progress[scan.scanID] is not none %}
+{{ progress[scan.scanID] }}%
+{% else %}
+N/A
+{% endif %}
+</td>
+<td>{{ scan.startedAt or 'N/A' }}</td>
+<td>{{ scan.completedAt or 'N/A' }}</td>
+<td>{{ scan.findingsCount }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="8">No scans found.</td>
+</tr>
+{% endfor %}
+
+</tbody>
+</table>
+
+{% endblock %}

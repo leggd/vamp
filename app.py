@@ -3,6 +3,8 @@ from flask import Flask, render_template, request, redirect, session
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash
 from db import execute_query
+from gvm_service import start_gvm_scan, get_gvm_task_status
+from scan_service import store_gvm_findings
 
 load_dotenv()
 app = Flask(__name__)
@@ -56,16 +58,13 @@ def logout():
     session.clear()
     return redirect("/")
 
-
-# Display all registered assets.
+# Display all registered assets
 @app.route("/assets")
 def assets():
-
-    # Require an authenticated session.
     if "user_id" not in session:
         return redirect("/login")
 
-    # Retrieve assets from MariaDB.
+    # Retrieve assets from MariaDB
     sql = """
         SELECT *
         FROM assets
@@ -74,19 +73,16 @@ def assets():
 
     assets = execute_query(sql, fetch="all")
 
-    # Display the asset listing.
+    # Display the asset listing
     return render_template("assets.html", assets=assets)
 
-
-# Add a new asset.
+# Add a new asset
 @app.route("/assets/add", methods=["GET", "POST"])
 def add_asset():
-
-    # Require an authenticated session.
     if "user_id" not in session:
         return redirect("/login")
 
-    # Process the submitted form.
+    # Process the submitted form
     if request.method == "POST":
 
         assetName = request.form["assetName"]
@@ -96,7 +92,7 @@ def add_asset():
         criticality = request.form["criticality"]
         networkExposure = request.form["networkExposure"]
 
-        # Insert the new asset into MariaDB.
+        # Insert the new asset into MariaDB
         sql = """
             INSERT INTO assets (
                 assetName,
@@ -123,6 +119,205 @@ def add_asset():
         return redirect("/assets")
 
     return render_template("addasset.html")
+
+# Display all registered scans, refresh their statuses and store findings if completed
+@app.route("/scans")
+def scans():
+
+    # Require an authenticated session.
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Retrieve all scans and their associated asset names
+    sql = """
+        SELECT
+        scans.*,
+        assets.assetName
+        FROM scans
+        INNER JOIN assets ON scans.assetID = assets.assetID
+        ORDER BY scans.scanID DESC
+    """
+    scans = execute_query(sql, fetch="all")
+
+    # Store live progress percentages for each scan
+    progress = {}
+
+    # Check the status of pending and running scans
+    for scan in scans:
+        if scan["scanStatus"] in ("RUNNING", "PENDING") and scan["gvmTaskID"]:
+            try:
+                # Retrieve the latest status and progress from GVM
+                gvm_status, percentage = get_gvm_task_status(scan["gvmTaskID"])
+                # Convert GVM statuses into VAMP database statuses
+                status_mapping = {
+                    "Running": "RUNNING",
+                    "Queued": "PENDING",
+                    "Requested": "PENDING",
+                    "Done": "COMPLETED",
+                    "Stopped": "CANCELLED",
+                    "Interrupted": "FAILED"
+                }
+                new_status = status_mapping.get(gvm_status)
+                # Only update the database if the status has changed
+                if new_status and new_status != scan["scanStatus"]:
+                    sql = """
+                        UPDATE scans
+                        SET scanStatus = %s
+                        WHERE scanID = %s
+                    """
+                    execute_query(sql, (new_status, scan["scanID"]))
+
+                    # Update the local scan status var
+                    scan["scanStatus"] = new_status
+
+                # Set the completion timestamp for finished scans
+                if new_status in ("COMPLETED", "FAILED", "CANCELLED"):
+
+                    sql = """
+                        UPDATE scans
+                        SET completedAt = NOW()
+                        WHERE scanID = %s
+                        AND completedAt IS NULL
+                    """
+
+                    execute_query(sql, (scan["scanID"],))
+                # Pass the current progress to the template
+                progress[scan["scanID"]] = percentage
+
+            except Exception as error:
+                print(f"Could not refresh scan {scan['scanID']}: {error}")
+                progress[scan["scanID"]] = None
+
+        elif scan["scanStatus"] == "COMPLETED":
+            # Completed scans always display 100% progress
+            progress[scan["scanID"]] = 100
+
+        else:
+            # No progress available for other scan statuses
+            progress[scan["scanID"]] = None
+
+        # Store findings if the scan has completed
+        if (
+            scan["scanStatus"] == "COMPLETED"
+            and scan["findingsStored"] == 0
+            and scan["gvmReportID"]):
+            try:
+                # Retrieve and store the GVM report findings
+                store_gvm_findings(scan["scanID"], scan["gvmReportID"])
+                # Mark findings as stored after successful processing
+                sql = """
+                    UPDATE scans
+                    SET findingsStored = 1
+                    WHERE scanID = %s
+                """
+                execute_query(sql, (scan["scanID"]))
+
+            except Exception as error:
+                print(f"Could not store findings for scan {scan['scanID']}: {error}")
+
+    # Display the scan listing with updated statuses and progress
+    return render_template("scans.html", scans=scans, progress=progress)
+
+
+# Display the start scan form
+@app.route("/scans/new", methods=["GET"])
+def start_scan():
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Retrieve active assets for the selection dropdown
+    sql = """
+        SELECT assetID, assetName, ipAddress
+        FROM assets
+        WHERE assetStatus = 'ACTIVE'
+        ORDER BY assetName ASC
+    """
+
+    assets = execute_query(sql, fetch="all")
+
+    # Display the start scan form
+    return render_template("start_scan.html", assets=assets)
+
+# Process a new scan request
+@app.route("/scans/new", methods=["POST"])
+def create_scan():
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Extract submitted form values
+    assetID = request.form["assetID"]
+    scanType = request.form["scanType"]
+
+    # Retrieve the selected active asset
+    sql = """
+        SELECT *
+        FROM assets
+        WHERE assetID = %s
+        AND assetStatus = 'ACTIVE'
+    """
+
+    asset = execute_query(sql, (assetID), fetch="one")
+
+    # Check that the selected asset exists
+    if not asset:
+        return redirect("/scans/new")
+
+    # Create the scan record in the database
+    sql = """
+        INSERT INTO scans (
+            assetID,
+            initiatedBy,
+            scanType,
+            scanStatus
+        )
+        VALUES (%s, %s, %s, 'PENDING')
+    """
+
+    params = (
+        assetID,
+        session["user_id"],
+        scanType)
+
+    scanID = execute_query(sql, params)
+
+    # Start the GVM scan
+    try:
+        task_id, report_id = start_gvm_scan(asset["ipAddress"])
+
+        # Update the scan with its GVM identifiers
+        sql = """
+            UPDATE scans
+            SET
+            gvmTaskID = %s,
+            gvmReportID = %s,
+            scanStatus = 'RUNNING',
+            startedAt = NOW()
+            WHERE scanID = %s
+        """
+
+        params = (
+            task_id,
+            report_id,
+            scanID)
+
+        execute_query(sql, params)
+
+    except Exception as error:
+        # Mark the scan as failed if GVM cannot start it
+        sql = """
+            UPDATE scans
+            SET
+            scanStatus = 'FAILED',
+            completedAt = NOW()
+            WHERE scanID = %s
+        """
+
+        execute_query(sql, (scanID))
+
+        print(f"GVM scan failed: {error}")
+
+    return redirect("/scans")
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

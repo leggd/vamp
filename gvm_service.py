@@ -96,6 +96,8 @@ def get_gvm_task_status(task_id):
     # Return current task status and progress percentage
     return status, progress
 
+
+
 def get_gvm_findings(report_id, limit=200):
     """
     Retrieve and process findings from a GVM report.
@@ -104,7 +106,7 @@ def get_gvm_findings(report_id, limit=200):
     sorts them by severity and returns a list of simplified finding
     dictionaries containing key vulnerability information
     """
-        
+
     gmp = get_gvm_connection()
     report_xml = gmp.get_report(
         report_id=report_id,
@@ -120,7 +122,7 @@ def get_gvm_findings(report_id, limit=200):
         severity_text = result.findtext("severity")
         try:
             return float(severity_text)
-        except Exception:
+        except (ValueError, TypeError):
             return 0.0
 
     # Sort results by severity in descending order
@@ -130,14 +132,30 @@ def get_gvm_findings(report_id, limit=200):
 
     # Process top results up to specified limit
     for result in results_sorted[:limit]:
+        # Extract port and protocol information
+        port_text = (result.findtext("port") or "").strip()
+        port = None
+        protocol = None
 
-        # Extract basic fields from result
-        port = (result.findtext("port") or "").strip() or None
+        # Separate port number and protocol
+        if "/" in port_text:
+            port_number, protocol_text = port_text.split("/", 1)
+            try:
+                port = int(port_number)
+            except (ValueError, TypeError):
+                port = None
+            protocol = protocol_text.strip().lower() or None
+        elif port_text:
+            try:
+                port = int(port_text)
+            except:
+                port = None
 
+        # Extract severity information
         sev_text = (result.findtext("severity") or "").strip()
         try:
             severity = float(sev_text) if sev_text else 0.0
-        except Exception:
+        except:
             severity = 0.0
 
         # Extract NVT (vulnerability test) details
@@ -166,11 +184,11 @@ def get_gvm_findings(report_id, limit=200):
         # Append processed finding to results list
         findings.append({
             "port": port,
+            "protocol": protocol,
             "cvss_score": severity,
             "nvt_name": nvt_name,
             "cves": cves,
             "solution": solution,
         })
 
-    # Return parsed list of findings
     return findings
