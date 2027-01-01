@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Vulnerabilities | VAMP{% endblock %}
+
+{% block content %}
+
+<h1>Vulnerabilities</h1>
+
+<table class="table table-bordered table-striped">
+<thead>
+<tr>
+<th>ID</th>
+<th>Vulnerability</th>
+<th>CVEs</th>
+<th>Asset</th>
+<th>CVSS</th>
+<th>CVSS Version</th>
+<th>Severity</th>
+<th>Published</th>
+<th>Status</th>
+<th>First Detected</th>
+<th>Last Detected</th>
+</tr>
+</thead>
+<tbody>
+
+{% for vulnerability in vulnerabilities %}
+<tr>
+<td>{{ vulnerability.assetVulnerabilityID }}</td>
+<td>{{ vulnerability.vulnerabilityName }}</td>
+<td>{{ vulnerability.cves }}</td>
+<td>{{ vulnerability.assetName }}</td>
+<td>{{ vulnerability.cvssScore }}</td>
+<td>{{ vulnerability.cvssVersion }}</td>
+<td>{{ vulnerability.severity }}</td>
+<td>{{ vulnerability.publishedDate or "Unknown" }}</td>
+<td>{{ vulnerability.findingStatus }}</td>
+<td>{{ vulnerability.firstDetected }}</td>
+<td>{{ vulnerability.lastDetected }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="11">No vulnerabilities found.</td>
+</tr>
+{% endfor %}
+
+</tbody>
+</table>
+
+{% endblock %}

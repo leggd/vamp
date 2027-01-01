@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from werkzeug.security import check_password_hash
 from db import execute_query
 from gvm_service import start_gvm_scan, get_gvm_task_status
-from scan_service import store_gvm_findings
+from scan_service import store_gvm_findings, process_scan_findings
 
 load_dotenv()
 app = Flask(__name__)
@@ -172,15 +172,14 @@ def scans():
 
                 # Set the completion timestamp for finished scans
                 if new_status in ("COMPLETED", "FAILED", "CANCELLED"):
-
                     sql = """
                         UPDATE scans
                         SET completedAt = NOW()
                         WHERE scanID = %s
                         AND completedAt IS NULL
                     """
-
                     execute_query(sql, (scan["scanID"],))
+
                 # Pass the current progress to the template
                 progress[scan["scanID"]] = percentage
 
@@ -204,6 +203,10 @@ def scans():
             try:
                 # Retrieve and store the GVM report findings
                 store_gvm_findings(scan["scanID"], scan["gvmReportID"])
+
+                # Process stored findings and associate vulnerabilities with assets.
+                process_scan_findings(scan["scanID"])
+
                 # Mark findings as stored after successful processing
                 sql = """
                     UPDATE scans
@@ -347,6 +350,39 @@ def scan_findings(scan_id):
 
     # Display the scan findings
     return render_template("scan_findings.html", scan=scan, findings=findings)
+
+# Display vulnerabilities only with CVEs associated with registered assets
+@app.route("/vulnerabilities")
+def vulnerabilities():
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Retrieve vulnerabilities and their associated asset information
+    sql = """
+        SELECT
+        assetvulnerabilities.assetVulnerabilityID,
+        assets.assetID,
+        vulnerabilities.vulnerabilityName,
+        vulnerabilities.cves,
+        vulnerabilities.cvssScore,
+        vulnerabilities.cvssVersion,
+        vulnerabilities.severity,
+        vulnerabilities.publishedDate,
+        assets.assetName,
+        assetvulnerabilities.findingStatus,
+        assetvulnerabilities.firstDetected,
+        assetvulnerabilities.lastDetected
+        FROM assetvulnerabilities
+        INNER JOIN vulnerabilities
+        ON assetvulnerabilities.vulnerabilityID = vulnerabilities.vulnerabilityID
+        INNER JOIN assets
+        ON assetvulnerabilities.assetID = assets.assetID
+        ORDER BY vulnerabilities.cvssScore DESC
+    """
+    vulnerabilities = execute_query(sql, fetch="all")
+
+    # Display the vulnerability listing
+    return render_template("vulnerabilities.html", vulnerabilities=vulnerabilities)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
