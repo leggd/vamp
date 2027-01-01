@@ -5,7 +5,7 @@ from werkzeug.security import check_password_hash
 from db import execute_query
 from gvm_service import start_gvm_scan, get_gvm_task_status
 from scan_service import store_gvm_findings, process_scan_findings
-
+from nvd_service import nvd_vulnerability_dates
 load_dotenv()
 app = Flask(__name__)
 
@@ -123,8 +123,6 @@ def add_asset():
 # Display all registered scans, refresh their statuses and store findings if completed
 @app.route("/scans")
 def scans():
-
-    # Require an authenticated session.
     if "user_id" not in session:
         return redirect("/login")
 
@@ -207,6 +205,10 @@ def scans():
                 # Process stored findings and associate vulnerabilities with assets.
                 process_scan_findings(scan["scanID"])
 
+                # Obtain earliest CVE published date from NVD API for vulnerabilities with CVE(s)
+                # Can take a while due to API rate limiting (50 per rolling 30 seconds, thread later)
+                nvd_vulnerability_dates()
+                
                 # Mark findings as stored after successful processing
                 sql = """
                     UPDATE scans
