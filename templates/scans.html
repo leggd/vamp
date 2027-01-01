@@ -27,7 +27,7 @@
 {% for scan in scans %}
 <tr>
 <td>{{ scan.scanID }}</td>
-<td>{{ scan.assetName }}</td>
+<td><a href="/scans/{{ scan.scanID }}/findings">{{ scan.assetName }}</a></td>
 <td>{{ scan.scanType }}</td>
 <td>{{ scan.scanStatus }}</td>
 <td>

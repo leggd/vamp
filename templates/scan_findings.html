@@ -1,0 +1,45 @@
+
+{% extends "base.html" %}
+
+{% block title %}Scan Findings | VAMP{% endblock %}
+
+{% block content %}
+
+<h1>Scan Findings - {{ scan.assetName }}</h1>
+
+<a href="/scans" class="btn btn-secondary mb-3">Back to Scans</a>
+
+<table class="table table-bordered table-striped">
+<thead>
+<tr>
+<th>ID</th>
+<th>Vulnerability</th>
+<th>Severity</th>
+<th>Port</th>
+<th>Protocol</th>
+<th>CVEs</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+
+{% for finding in findings %}
+<tr>
+<td>{{ finding.scanFindingID }}</td>
+<td>{{ finding.nvtName }}</td>
+<td>{{ finding.scannerSeverity }}</td>
+<td>{{ finding.port or 'N/A' }}</td>
+<td>{{ finding.protocol or 'N/A' }}</td>
+<td>{{ finding.cves }}</td>
+<td>{{ finding.solution or 'N/A' }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="7">No findings found.</td>
+</tr>
+{% endfor %}
+
+</tbody>
+</table>
+
+{% endblock %}

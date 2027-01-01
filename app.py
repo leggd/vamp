@@ -218,7 +218,6 @@ def scans():
     # Display the scan listing with updated statuses and progress
     return render_template("scans.html", scans=scans, progress=progress)
 
-
 # Display the start scan form
 @app.route("/scans/new", methods=["GET"])
 def start_scan():
@@ -318,6 +317,36 @@ def create_scan():
 
     return redirect("/scans")
 
+# Display findings associated with an individual scan
+@app.route("/scans/<int:scan_id>/findings")
+def scan_findings(scan_id):
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Retrieve all findings associated with the selected scan
+    sql = """
+        SELECT *
+        FROM scanfindings
+        WHERE scanID = %s
+        ORDER BY scannerSeverity DESC
+    """
+    findings = execute_query(sql, (scan_id), fetch="all")
+
+    # Retrieve the scan details for the page heading.
+    sql = """
+        SELECT
+        scans.scanID,
+        scans.scanType,
+        scans.scanStatus,
+        assets.assetName
+        FROM scans
+        INNER JOIN assets ON scans.assetID = assets.assetID
+        WHERE scans.scanID = %s
+    """
+    scan = execute_query(sql, (scan_id), fetch="one")
+
+    # Display the scan findings
+    return render_template("scan_findings.html", scan=scan, findings=findings)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
