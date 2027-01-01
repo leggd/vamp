@@ -384,5 +384,67 @@ def vulnerabilities():
     # Display the vulnerability listing
     return render_template("vulnerabilities.html", vulnerabilities=vulnerabilities)
 
+# Display security vulnerabiltiies associated to assets without CVEs
+@app.route("/security-findings")
+def security_findings():
+    if "user_id" not in session:
+        return redirect("/login")
+
+    # Retrieve security findings and their associated asset information
+    sql = """
+        SELECT
+        assetsecurityfindings.assetSecurityFindingID,
+        assetsecurityfindings.findingName,
+        assetsecurityfindings.description,
+        assetsecurityfindings.threat,
+        assetsecurityfindings.firstDetected,
+        assetsecurityfindings.lastDetected,
+        assets.assetName
+        FROM assetsecurityfindings
+        INNER JOIN assets
+        ON assetsecurityfindings.assetID = assets.assetID
+        ORDER BY CASE assetsecurityfindings.threat
+        WHEN 'Critical' THEN 1
+        WHEN 'High' THEN 2
+        WHEN 'Medium' THEN 3
+        WHEN 'Low' THEN 4
+        ELSE 5
+        END
+    """
+    security_findings = execute_query(sql, fetch="all")
+
+    # Display the security findings listing
+    return render_template(
+        "security_findings.html",
+        security_findings=security_findings
+    )
+
+# Display all advisory/informational detections associated with assets
+@app.route("/informational")
+def informational():
+    if "user_id" not in session:
+        return redirect("/login")
+
+    sql = """
+        SELECT
+        assetinformationals.assetInformationalID,
+        assetinformationals.informationalName,
+        assetinformationals.description,
+        assetinformationals.firstDetected,
+        assetinformationals.lastDetected,
+        assets.assetName
+        FROM assetinformationals
+        INNER JOIN assets
+        ON assetinformationals.assetID = assets.assetID
+        ORDER BY assetinformationals.lastDetected DESC
+    """
+    informationals = execute_query(sql, fetch="all")
+
+    # Display the informational findings listing.
+    return render_template(
+        "informational.html",
+        informationals=informationals
+    )
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

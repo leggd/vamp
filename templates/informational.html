@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Informational | VAMP{% endblock %}
+
+{% block content %}
+
+<h1>Findings</h1>
+
+<ul class="nav nav-tabs mb-3">
+<li class="nav-item">
+<a class="nav-link" href="/vulnerabilities">Vulnerabilities</a>
+</li>
+<li class="nav-item">
+<a class="nav-link" href="/security-findings">Security Findings</a>
+</li>
+<li class="nav-item">
+<a class="nav-link active" href="/informational">Informational</a>
+</li>
+</ul>
+
+<table class="table table-bordered table-striped">
+<thead>
+<tr>
+<th>ID</th>
+<th>Finding</th>
+<th>Asset</th>
+<th>Description</th>
+<th>First Detected</th>
+<th>Last Detected</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for finding in informationals %}
+<tr>
+<td>{{ finding.assetInformationalID }}</td>
+<td>{{ finding.informationalName }}</td>
+<td>{{ finding.assetName }}</td>
+<td>{{ finding.description or "N/A" }}</td>
+<td>{{ finding.firstDetected }}</td>
+<td>{{ finding.lastDetected }}</td>
+</tr>
+
+{% else %}
+<tr>
+<td colspan="6">No informational findings found.</td>
+</tr>
+{% endfor %}
+
+</tbody>
+</table>
+
+{% endblock %}
