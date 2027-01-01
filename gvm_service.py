@@ -96,15 +96,13 @@ def get_gvm_task_status(task_id):
     # Return current task status and progress percentage
     return status, progress
 
-
-
-def get_gvm_findings(report_id, limit=200):
+def get_gvm_findings(report_id):
     """
     Retrieve and process findings from a GVM report.
 
     Fetches the specified report from GVM, extracts individual results,
     sorts them by severity and returns a list of simplified finding
-    dictionaries containing key vulnerability information
+    dictionaries containing vulnerability and detection information.
     """
 
     gmp = get_gvm_connection()
@@ -122,54 +120,52 @@ def get_gvm_findings(report_id, limit=200):
         severity_text = result.findtext("severity")
         try:
             return float(severity_text)
-        except (ValueError, TypeError):
+        except Exception:
             return 0.0
 
-    # Sort results by severity in descending order
+    # Sort results in descending order of severity
     results_sorted = sorted(results, key=severity_float, reverse=True)
 
     findings = []
 
-    # Process top results up to specified limit
-    for result in results_sorted[:limit]:
-        # Extract port and protocol information
-        port_text = (result.findtext("port") or "").strip()
-        port = None
-        protocol = None
+    # Process every result returned by GVM
+    for result in results_sorted:
 
-        # Separate port number and protocol
-        if "/" in port_text:
-            port_number, protocol_text = port_text.split("/", 1)
-            try:
-                port = int(port_number)
-            except (ValueError, TypeError):
-                port = None
-            protocol = protocol_text.strip().lower() or None
-        elif port_text:
-            try:
-                port = int(port_text)
-            except:
-                port = None
+        # Extract basic finding information
+        host = (result.findtext("host") or "").strip() or None
+        port = (result.findtext("port") or "").strip() or None
+        threat = (result.findtext("threat") or "").strip() or None
+        description = (result.findtext("description") or "").strip() or None
+        qod_text = (result.findtext("qod/value") or "").strip()
 
-        # Extract severity information
+        # Convert severity to float
         sev_text = (result.findtext("severity") or "").strip()
         try:
             severity = float(sev_text) if sev_text else 0.0
-        except:
+        except Exception:
             severity = 0.0
 
         # Extract NVT (vulnerability test) details
         nvt = result.find("nvt")
+
+        nvt_oid = None
         nvt_name = None
-        solution = None
+        nvt_family = None
+        cvss_vector = None
         cves = []
+        tags = {}
 
         if nvt is not None:
-            # Vulnerability name
-            nvt_name = (nvt.findtext("name") or "").strip() or None
 
-            # Recommended solution
-            solution = (nvt.findtext("solution") or "").strip() or None
+            # Extract NVT identification information
+            nvt_oid = nvt.get("oid")
+            nvt_name = (nvt.findtext("name") or "").strip() or None
+            nvt_family = (nvt.findtext("family") or "").strip() or None
+
+            # Extract CVSS vector from the severity element
+            cvss_vector = (
+                nvt.findtext("severities/severity/value") or ""
+            ).strip() or None
 
             # Extract CVE references
             for ref in nvt.findall(".//refs/ref"):
@@ -181,14 +177,51 @@ def get_gvm_findings(report_id, limit=200):
                     if cve_id:
                         cves.append(cve_id.strip())
 
+            # Extract additional information from NVT tags
+            tags_element = nvt.find("tags")
+
+            if tags_element is not None:
+
+                # GVM stores multiple tag values in one text element.
+                # Each field is separated by a pipe character.
+                tags_text = tags_element.text or ""
+
+                # Split the text into individual tag fields.
+                for tag_entry in tags_text.split("|"):
+
+                    # Separate the field name from its value.
+                    if "=" in tag_entry:
+                        tag_name, tag_value = tag_entry.split("=", 1)
+
+                        # Store the cleaned tag value.
+                        tags[tag_name.strip()] = tag_value.strip() or None
+
+        # Extract the recommended solution
+        solution = (
+            nvt.findtext("solution") or ""
+        ).strip() or tags.get("solution")
+
         # Append processed finding to results list
         findings.append({
+            "host": host,
             "port": port,
-            "protocol": protocol,
-            "cvss_score": severity,
+            "threat": threat,
+            "severity": severity,
+            "qod": int(qod_text) if qod_text.isdigit() else None,
+            "nvt_oid": nvt_oid,
             "nvt_name": nvt_name,
+            "nvt_family": nvt_family,
+            "cvss_vector": cvss_vector,
             "cves": cves,
+            "description": description,
+            "summary": tags.get("summary"),
+            "insight": tags.get("insight"),
+            "affected": tags.get("affected"),
+            "impact": tags.get("impact"),
             "solution": solution,
+            "vuldetect": tags.get("vuldetect"),
+            "solution_type": tags.get("solution_type")
         })
 
+    # Return parsed list of findings
     return findings

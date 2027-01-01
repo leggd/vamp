@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Scan Findings | VAMP{% endblock %}
@@ -13,29 +12,49 @@
 <thead>
 <tr>
 <th>ID</th>
-<th>Vulnerability</th>
+<th>Type</th>
+<th>Finding</th>
+<th>Threat</th>
 <th>Severity</th>
+<th>CVSS</th>
+<th>CVSS Version</th>
 <th>Port</th>
 <th>Protocol</th>
+<th>QoD</th>
 <th>CVEs</th>
+<th>NVT OID</th>
+<th>NVT Family</th>
+<th>Solution Type</th>
 <th>Solution</th>
+<th>Detected At</th>
 </tr>
 </thead>
+
 <tbody>
 
 {% for finding in findings %}
 <tr>
 <td>{{ finding.scanFindingID }}</td>
+<td>{{ finding.findingType }}</td>
 <td>{{ finding.nvtName }}</td>
+<td>{{ finding.threat }}</td>
 <td>{{ finding.scannerSeverity }}</td>
+<td>{{ finding.cvssBase or 'N/A' }}</td>
+<td>{{ finding.cvssVersion or 'N/A' }}</td>
 <td>{{ finding.port or 'N/A' }}</td>
 <td>{{ finding.protocol or 'N/A' }}</td>
-<td>{{ finding.cves }}</td>
+<td>{{ finding.qod or 'N/A' }}</td>
+<td>{{ finding.cves or 'None' }}</td>
+<td>{{ finding.nvtOID }}</td>
+<td>{{ finding.nvtFamily }}</td>
+<td>{{ finding.solutionType or 'N/A' }}</td>
 <td>{{ finding.solution or 'N/A' }}</td>
+<td>{{ finding.detectedAt }}</td>
 </tr>
+
 {% else %}
 <tr>
-<td colspan="7">No findings found.</td>
+<td colspan="16">No findings found.</td>
 </tr>
 {% endfor %}
 
